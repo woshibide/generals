@@ -36,6 +36,8 @@ jobs:
           token: ''
           filters: |
             zh-should-build:
+              - 'assets/first-person'
+              - '.gitmodules'
               - 'GeneralsMD/**'
               - 'Core/**'
               - 'Dependencies/**'

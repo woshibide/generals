@@ -1,0 +1,3 @@
+[submodule "assets/first-person"]
+	path = assets/first-person
+	url = https://github.com/woshibide/generals-FPV-weapons.git

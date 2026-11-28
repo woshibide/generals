@@ -63,6 +63,7 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+          submodules: ${{ matrix.game.id == 'generalsxzh' }}
 
       - name: Cache vcpkg
         id: cache-vcpkg
@@ -248,6 +249,9 @@ jobs:
           echo "Creating deployment bundle at: ${RUNTIME_DIR}"
           echo "  Copying executable..."
           cp -v "${BINARY}" "${RUNTIME_DIR}/$(basename ${BINARY})"
+          if [ "${{ matrix.game.value }}" = "GeneralsMD" ]; then
+            cp -v "$(dirname "${BINARY}")/GeneralsXFirstPerson.big" "${RUNTIME_DIR}/"
+          fi
           chmod +x "${RUNTIME_DIR}/$(basename ${BINARY})"
 
           echo "  Copying DXVK libraries..."

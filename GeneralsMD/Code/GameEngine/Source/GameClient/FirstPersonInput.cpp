@@ -43,6 +43,16 @@ Object *selectedInfantry()
 		return nullptr;
 	return actor;
 }
+
+// GeneralsX @feature Codex 28/11/2026 Refresh the sight when the held weapon changes during a right click.
+View::FirstPersonAim getWeaponAim(const Object &actor)
+{
+	const Weapon *weapon = getFirstPersonHeldWeapon(actor);
+	if (!weapon)
+		return View::AIM_HIP;
+	const DamageType damage = weapon->getDamageType();
+	return (damage == DAMAGE_SNIPER || damage == DAMAGE_KILLPILOT) ? View::AIM_SCOPE : View::AIM_SIGHTS;
+}
 }
 
 Bool FirstPersonInput::canToggle() const
@@ -120,6 +130,16 @@ void FirstPersonInput::update()
 	{
 		leave();
 		return;
+	}
+	if (m_buttons & FP_AIM)
+	{
+		const View::FirstPersonAim aim = getWeaponAim(*selected);
+		TheTacticalView->setFirstPersonAim(aim);
+		if (aim == View::AIM_HIP)
+		{
+			m_buttons &= ~FP_AIM;
+			sendInput();
+		}
 	}
 	const Coord2D delta = TheMouse->consumeRelativeMotion();
 	const Real radiansPerCount = 0.0025f * TheTacticalView->getFirstPersonFov() / DEG_TO_RADF(65.0f);
@@ -205,11 +225,10 @@ Bool FirstPersonInput::consumeRawInput(const GameMessage *msg)
 	if (type == GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_DOWN || type == GameMessage::MSG_RAW_MOUSE_RIGHT_DOUBLE_CLICK)
 	{
 		const Object *actor = selectedInfantry();
-		const Weapon *weapon = actor ? actor->getWeaponInWeaponSlot(PRIMARY_WEAPON) : nullptr;
-		if (weapon)
+		const View::FirstPersonAim aim = actor ? getWeaponAim(*actor) : View::AIM_HIP;
+		if (aim != View::AIM_HIP)
 		{
-			const DamageType damage = weapon->getDamageType();
-			TheTacticalView->setFirstPersonAim(damage == DAMAGE_SNIPER ? View::AIM_SCOPE : View::AIM_SIGHTS);
+			TheTacticalView->setFirstPersonAim(aim);
 			m_buttons |= FP_AIM;
 			sendInput();
 		}

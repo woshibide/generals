@@ -44,6 +44,9 @@ Reserved for modern Windows toolchain (VS2022 + SDL3 + DXVK + MiniAudio)
 
 ### `tooling/` - Code Analysis & Utilities
 
+[`build_first_person_art.py`](tooling/build_first_person_art.py) runs the Blender exporter in the pinned first-person art checkout.
+See the [equipment editing instructions](../assets/first-person/README.md) for its dependencies and command line.
+
 #### `tooling/clang-tidy/` - Custom clang-tidy Plugin
 - `plugin/` - Custom clang-tidy checks source (C++ checks for AsciiString, Singleton patterns)
 - `run.py` - Unified clang-tidy runner with batch processing and quiet output

@@ -54,6 +54,7 @@ jobs:
           ref: ${{ inputs.checkout_ref || github.ref }}
           fetch-depth: 0
           fetch-tags: true
+          submodules: ${{ matrix.game.id == 'generalsxzh' }}
 
       - name: Cache brew packages
         id: cache-brew

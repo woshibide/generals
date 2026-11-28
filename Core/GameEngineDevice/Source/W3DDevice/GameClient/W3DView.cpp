@@ -77,6 +77,7 @@
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Object.h"
 #ifdef RTS_ZEROHOUR
+#include "GameClient/FirstPersonAction.h"
 #include "GameLogic/Weapon.h"
 #endif
 #include "GameLogic/ScriptEngine.h"
@@ -962,6 +963,141 @@ Object *W3DView::getFirstPersonTarget(ObjectID id)
 	return unit;
 }
 
+#ifdef RTS_ZEROHOUR
+// GeneralsX @feature Codex 28/11/2026 Match the held equipment to the retail infantry artwork.
+namespace
+{
+struct InfantryEquipment
+{
+	const char *skin;
+	const char *model;
+};
+
+const InfantryEquipment infantryEquipment[] = {
+	{"AIRngr_SKN", "FPRanger"},
+	{"NIThnt_SKN", "FPMissile"},
+	{"AIPfdr_SKN", "FPPathfinder"},
+	{"AIHero_SKN", "FPBurton"},
+	{"AIRplt_SKN", "FPPilot"},
+	{"AITech_SKN", "FPTech"},
+	{"AIOfcr_SKN", "FPUSAOfficer"},
+	{"AICIAOff_SKN", "FPCIAOfficer"},
+	{"AISSrv_SKN", "FPBriefcase"},
+	{"CIUNSl_SKN", "FPUN"},
+	{"NICnsc_SKN", "FPRedGuard"},
+	{"NICnscI_SKN", "FPMinigunner"},
+	{"NIMsst_SKN", "FPTankHunter"},
+	{"NIHero_SKN", "FPLotus"},
+	{"NIHckr_SKN", "FPHacker"},
+	{"NIHacker", "FPPoliceCase"},
+	{"NIOfcr_SKN", "FPChinaOfficer"},
+	{"UIRgrd_SKN", "FPRebel"},
+	{"UIRgrdTox_SKN", "FPToxin"},
+	{"UITunF_SKN", "FPRPG"},
+	{"UITunFTox_SKN", "FPToxinRPG"},
+	{"UISmsd_SKN", "FPStinger"},
+	{"UIHero_SKN", "FPKell"},
+	{"UIHjck_SKN", "FPHijacker"},
+	{"UISabotr_SKN", "FPSaboteur"},
+	{"UIWrkr_SKN", "FPWorker"},
+	{"UITrst_SKN", "FPTerrorist"},
+	{"UIMob01_SKN", "FPMobPistol"},
+	{"UIMob02_SKN", "FPMobRock"},
+	{"UIMob03_SKN", "FPMobPistol"},
+	{"UIMob04_SKN", "FPMobRock"},
+	{"UIMob05_SKN", "FPMobPistol"},
+	{"UIPart_SKN", "FPPartisan"},
+	{"UIPart2_SKN", "FPPartisan2"},
+	{"UIPrtsn3_SKN", "FPPartisan3"},
+};
+
+const char *getInfantryEquipment(const Object &unit)
+{
+	// Faction and mission templates reuse these skins. A capture flag may temporarily replace one.
+	ModelConditionFlags idle;
+	idle.clear();
+	const ModuleInfo &modules = unit.getTemplate()->getDrawModuleInfo();
+	for (Int i = 0; i < modules.getCount(); ++i)
+	{
+		const ModuleData *data = modules.getNthData(i);
+		const W3DModelDrawModuleData *draw = data ? data->getAsW3DModelDrawModuleData() : nullptr;
+		if (!draw)
+			continue;
+		const ModelConditionInfo *state = draw->findBestInfo(idle);
+		if (!state)
+			continue;
+		for (const InfantryEquipment &equipment : infantryEquipment)
+		{
+			if (state->m_modelName.compareNoCase(equipment.skin) == 0)
+				return equipment.model;
+		}
+	}
+	return "";
+}
+
+const char *getHeldEquipment(const Object &unit, const AsciiString &defaultModel)
+{
+	if (unit.isKindOf(KINDOF_MOB_NEXUS))
+		return "";
+	const ModelConditionFlags &conditions = unit.getDrawable()->getModelConditionFlags();
+	if (defaultModel == "FPWorker")
+	{
+		if (conditions.test(MODELCONDITION_ATTACKING))
+			return "FPWorkerMine";
+		if (conditions.test(MODELCONDITION_ACTIVELY_CONSTRUCTING) && !conditions.test(MODELCONDITION_MOVING))
+			return "FPWorkerBuild";
+		return conditions.test(MODELCONDITION_CARRYING) ? "FPSupply" : "FPWorker";
+	}
+	if (defaultModel == "FPBurton" && conditions.test(MODELCONDITION_UNPACKING))
+		return "FPCharge";
+	const Weapon *weapon = getFirstPersonHeldWeapon(unit);
+	if (weapon)
+	{
+		const AsciiString name = weapon->getName();
+		if (name.compareNoCase("RangerFlashBangGrenadeWeapon") == 0)
+			return "FPFlashbang";
+		if (name.compareNoCase("ColonelBurtonKnifeWeapon") == 0)
+			return "FPBurtonKnife";
+		if (name.startsWithNoCase("GLAAngryMobAK47"))
+			return "FPMobRifle";
+		if (name.compareNoCase("GLAAngryMobMolotovCocktailProjectileWeapon") == 0)
+			return "FPMobBottle";
+	}
+	if (defaultModel.isNotEmpty())
+		return defaultModel.str();
+
+	// Mods with custom infantry art can still use a kit that matches the unit's equipment.
+	if (unit.hasSpecialPower(SPECIAL_BLACKLOTUS_CAPTURE_BUILDING))
+		return "FPLotus";
+	if (unit.hasSpecialPower(SPECIAL_HACKER_DISABLE_BUILDING))
+		return "FPHacker";
+	if (!weapon)
+		return "FPHands";
+	const AsciiString &side = unit.getTemplate()->getDefaultOwningSide();
+	switch (weapon->getDamageType())
+	{
+		case DAMAGE_SMALL_ARMS:
+			if (side.startsWithNoCase("GLA")) return "FPRebel";
+			if (side.startsWithNoCase("China")) return "FPRedGuard";
+			return "FPRanger";
+		case DAMAGE_SNIPER:
+		case DAMAGE_KILLPILOT: return side.startsWithNoCase("GLA") ? "FPKell" : "FPPathfinder";
+		case DAMAGE_GATTLING: return "FPMinigunner";
+		case DAMAGE_INFANTRY_MISSILE:
+			if (side.startsWithNoCase("GLA")) return "FPRPG";
+			if (side.startsWithNoCase("China")) return "FPTankHunter";
+			return "FPMissile";
+		case DAMAGE_HAZARD_CLEANUP: return "FPTech";
+		case DAMAGE_POISON: return "FPToxin";
+		case DAMAGE_MELEE: return "FPBurtonKnife";
+		case DAMAGE_DISARM: return "FPWorkerMine";
+		case DAMAGE_MOLOTOV_COCKTAIL: return "FPMobBottle";
+		default: return "FPHands";
+	}
+}
+}
+#endif
+
 Bool W3DView::beginFirstPerson(ObjectID id)
 {
 	Object *unit = getFirstPersonTarget(id);
@@ -974,7 +1110,7 @@ Bool W3DView::beginFirstPerson(ObjectID id)
 	m_firstPersonPitch = 0.0f;
 	m_3DCamera->Set_View_Plane(getFirstPersonFov());
 #ifdef RTS_ZEROHOUR
-	loadFirstPersonEquipment(*unit);
+	m_defaultEquipment = getInfantryEquipment(*unit);
 #endif
 	return updateFirstPersonCamera();
 }
@@ -985,6 +1121,7 @@ void W3DView::endFirstPerson()
 	{
 #ifdef RTS_ZEROHOUR
 		REF_PTR_RELEASE(m_equipmentModel);
+		m_equipmentName.clear();
 #endif
 		View::endFirstPerson();
 		m_3DCamera->Set_View_Plane(m_tacticalFov);
@@ -993,40 +1130,33 @@ void W3DView::endFirstPerson()
 }
 
 #ifdef RTS_ZEROHOUR
-// GeneralsX @feature Codex 27/11/2026 Choose cosmetic equipment from existing infantry abilities and weapons.
-void W3DView::loadFirstPersonEquipment(const Object &unit)
+// GeneralsX @feature Codex 28/11/2026 Follow native weapon switches, upgrades and carrying states.
+void W3DView::updateFirstPersonEquipment(const Object &unit)
 {
-	m_equipmentIsLaptop = unit.hasSpecialPower(SPECIAL_BLACKLOTUS_CAPTURE_BUILDING) ||
-	                      unit.hasSpecialPower(SPECIAL_HACKER_DISABLE_BUILDING);
-	const char *model = nullptr;
-	if (m_equipmentIsLaptop)
-		model = "FPLaptop";
-	else if (const Weapon *weapon = unit.getWeaponInWeaponSlot(PRIMARY_WEAPON))
+	const char *model = getHeldEquipment(unit, m_defaultEquipment);
+	if (m_equipmentName == model)
+		return;
+	REF_PTR_RELEASE(m_equipmentModel);
+	m_equipmentName = model;
+	m_equipmentPose = EQUIPMENT_WEAPON;
+	if (m_equipmentName == "FPLotus" || m_equipmentName == "FPHacker")
+		m_equipmentPose = EQUIPMENT_TERMINAL;
+	else
 	{
-		switch (weapon->getDamageType())
-		{
-			case DAMAGE_SNIPER:
-				model = "FPSniper";
-				break;
-			case DAMAGE_SMALL_ARMS:
+		// These props stay in the carrying pose through zoom and special-action animations.
+		static const char *const carried[] = {
+			"FPHands", "FPPilot", "FPTerrorist", "FPHijacker", "FPSaboteur", "FPBriefcase",
+			"FPPoliceCase", "FPSupply", "FPCharge", "FPWorker", "FPWorkerMine", "FPWorkerBuild",
+			"FPMobRock", "FPMobBottle", "FPBurtonKnife", "FPPartisan", "FPPartisan2", "FPPartisan3",
+		};
+		for (const char *name : carried)
+			if (m_equipmentName == name)
 			{
-				const AsciiString &side = unit.getTemplate()->getDefaultOwningSide();
-				if (unit.hasSpecialPower(SPECIAL_REMOTE_CHARGES))
-					model = "FPGunner";
-				else if (side.startsWithNoCase("GLA") || side.startsWithNoCase("China"))
-					model = "FPAKRifle";
-				else
-					model = "FPRifle";
+				m_equipmentPose = EQUIPMENT_HANDHELD;
 				break;
 			}
-			case DAMAGE_GATTLING:
-				model = "FPGunner";
-				break;
-			default:
-				break;
-		}
 	}
-	if (model)
+	if (m_equipmentName.isNotEmpty())
 		m_equipmentModel = W3DDisplay::m_assetManager->Create_Render_Obj(model);
 	if (m_equipmentModel && !m_equipmentCamera)
 	{
@@ -1058,7 +1188,7 @@ void W3DView::drawFirstPersonEquipment()
 	// The models use +X forward, +Y left, +Z up. The weapon origin sits on the sight line.
 	Matrix3D pose;
 	pose.Set(-camera.Get_Z_Vector(), -camera.Get_X_Vector(), camera.Get_Y_Vector(), origin);
-	if (m_equipmentIsLaptop)
+	if (m_equipmentPose == EQUIPMENT_TERMINAL)
 	{
 		// GeneralsX @tweak Codex 27/11/2026 Keep both carrying hands in frame and leave the reticle clear.
 		pose.Translate(2.50f, -0.65f, -0.61f);
@@ -1066,19 +1196,20 @@ void W3DView::drawFirstPersonEquipment()
 	}
 	else
 	{
-		if (getFirstPersonAim() == AIM_SIGHTS)
+		if (m_equipmentPose == EQUIPMENT_WEAPON && getFirstPersonAim() == AIM_SIGHTS)
 			pose.Translate(0.18f, 0.0f, -0.005f);
 		else
 		{
-			pose.Translate(0.12f, -0.27f, -0.185f);
-			pose.Rotate_Z(0.20f);
-			pose.Rotate_Y(-0.10f);
+			// GeneralsX @tweak Codex 28/11/2026 Frame both grips and expose the side of the retail silhouette.
+			pose.Translate(0.46f, -0.265f, -0.105f);
+			pose.Rotate_Z(0.30f);
+			pose.Rotate_Y(-0.07f);
 		}
 		// A recorded shot drives a short client-only kick, including while strafing.
 		const Object *unit = TheGameLogic->findObjectByID(getFirstPersonObjectID());
 		const UnsignedInt lastShot = unit ? unit->getLastShotFiredFrame() : 0;
 		const UnsignedInt elapsed = TheGameLogic->getFrame() - lastShot;
-		if (lastShot && elapsed < 4)
+		if (m_equipmentPose == EQUIPMENT_WEAPON && lastShot && elapsed < 4)
 		{
 			const Real kick = (4 - elapsed) * 0.25f;
 			pose.Translate(-0.045f * kick, 0.0f, 0.0f);
@@ -1167,6 +1298,9 @@ Bool W3DView::updateFirstPersonCamera()
 		endFirstPerson();
 		return false;
 	}
+#ifdef RTS_ZEROHOUR
+	updateFirstPersonEquipment(*unit);
+#endif
 	const Real horizontal = WWMath::Cos(m_firstPersonPitch);
 	const Coord3D dir = { horizontal * WWMath::Cos(m_firstPersonYaw),
 	                      horizontal * WWMath::Sin(m_firstPersonYaw), WWMath::Sin(m_firstPersonPitch) };

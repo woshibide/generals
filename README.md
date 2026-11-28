@@ -57,7 +57,15 @@ The flexibility and modern foundation of GeneralsX have enabled several communit
 
 ## 🛠️ Building from Source
 
-GeneralsX uses CMake with predefined presets for supported platforms:
+Zero Hour uses the equipment revision pinned at `assets/first-person`.
+Browse infantry models and retail studies by faction and army in the [equipment catalog](https://woshibide.github.io/generals-FPV-weapons/).
+Run this command from the repository root after cloning or pulling a new asset pin.
+
+```bash
+git submodule update --init -- assets/first-person
+```
+
+Build with the CMake preset for your platform.
 
 ```bash
 # macOS (Apple Silicon)

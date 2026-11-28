@@ -51,6 +51,7 @@ jobs:
           ref: ${{ inputs.checkout_ref || github.ref }}
           fetch-depth: 0
           fetch-tags: true
+          submodules: ${{ matrix.game.id == 'generalsxzh' }}
 
       - name: Configure MSVC x86
         uses: ilammy/msvc-dev-cmd@v1
@@ -119,6 +120,11 @@ jobs:
           Copy-Item build/win32-vcpkg/${{ matrix.game.folder }}/Release/${{ matrix.game.exe }} artifacts/
           Copy-Item build/win32-vcpkg/${{ matrix.game.folder }}/Release/${{ matrix.game.pdb }} artifacts/
           Copy-Item build/win32-vcpkg/${{ matrix.game.folder }}/Release/${{ matrix.game.exe }} ci-artifacts/
+          if ("${{ matrix.game.target }}" -eq "z_generals") {
+            $archive = "build/win32-vcpkg/${{ matrix.game.folder }}/Release/GeneralsXFirstPerson.big"
+            Copy-Item $archive artifacts/
+            Copy-Item $archive ci-artifacts/
+          }
 
           Get-ChildItem -Path @("vcpkg_installed/x86-windows/bin/*.dll", "build/win32-vcpkg/vcpkg_installed/x86-windows/bin/*.dll") -ErrorAction SilentlyContinue | ForEach-Object {
             Write-Host "Collecting vcpkg DLL: $($_.FullName)"

@@ -261,12 +261,15 @@ private:
 	Object *getFirstPersonTarget(ObjectID id);
 	Bool updateFirstPersonCamera();
 #ifdef RTS_ZEROHOUR
-	void loadFirstPersonEquipment(const Object &unit);
+	void updateFirstPersonEquipment(const Object &unit);
 	void drawFirstPersonEquipment();
 	RenderObjClass *m_equipmentModel = nullptr;
 	CameraClass *m_equipmentCamera = nullptr;
 	LightClass *m_equipmentKeyLight = nullptr;
-	Bool m_equipmentIsLaptop = false;
+	enum EquipmentPose { EQUIPMENT_WEAPON, EQUIPMENT_HANDHELD, EQUIPMENT_TERMINAL };
+	EquipmentPose m_equipmentPose = EQUIPMENT_WEAPON;
+	AsciiString m_defaultEquipment;
+	AsciiString m_equipmentName;
 #endif
 	void updateTacticalCamera();
 	Real m_tacticalFov = DEG_TO_RADF(50.0f);

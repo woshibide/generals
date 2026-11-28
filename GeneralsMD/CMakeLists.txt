@@ -11,12 +11,11 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 # Add main build targets
 add_subdirectory(Code)
 
-# GeneralsX @build Codex 27/11/2026 Keep the optional art archive alongside the game in every configuration.
+# GeneralsX @build Codex 28/11/2026 Stage the pinned first-person art when the Zero Hour target builds.
 set(first_person_archive "${CMAKE_SOURCE_DIR}/assets/first-person/GeneralsXFirstPerson.big")
 add_custom_target(z_first_person_assets
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:z_generals>"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${first_person_archive}" "$<TARGET_FILE_DIR:z_generals>"
-    DEPENDS "${first_person_archive}"
+    COMMAND "${CMAKE_COMMAND}" "-Darchive=${first_person_archive}" "-Ddestination=$<TARGET_FILE_DIR:z_generals>"
+            -P "${CMAKE_SOURCE_DIR}/cmake/stage-first-person-assets.cmake"
     VERBATIM)
 add_dependencies(z_generals z_first_person_assets)
 

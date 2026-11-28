@@ -15,6 +15,14 @@
 
 namespace
 {
+	WeaponSlotType getFirstPersonTriggerSlot(const Object &actor)
+	{
+		WeaponSlotType slot = PRIMARY_WEAPON;
+		if (actor.getWeaponLock() == LOCKED_PERMANENTLY)
+			actor.getCurrentWeapon(&slot);
+		return slot;
+	}
+
 	// GeneralsX @feature Codex 27/11/2026 A trigger press issues one shot using the unit's normal weapon.
 	Bool fireAtObject(const Object *actor, const Object *target, WeaponSlotType slot)
 	{
@@ -116,6 +124,17 @@ namespace
 	}
 }
 
+const Weapon *getFirstPersonHeldWeapon(const Object &actor)
+{
+	// A one-shot order can leave the current slot pointing at the last attack after the lock expires.
+	const ModelConditionFlags &conditions = actor.getDrawable()->getModelConditionFlags();
+	if (conditions.test(MODELCONDITION_USING_WEAPON_B))
+		return actor.getWeaponInWeaponSlot(SECONDARY_WEAPON);
+	if (conditions.test(MODELCONDITION_USING_WEAPON_C))
+		return actor.getWeaponInWeaponSlot(TERTIARY_WEAPON);
+	return actor.getWeaponInWeaponSlot(getFirstPersonTriggerSlot(actor));
+}
+
 void issueFirstPersonAction(ObjectID actorID, Bool alternate)
 {
 	if (!TheTacticalView || TheTacticalView->getFirstPersonObjectID() != actorID ||
@@ -147,5 +166,5 @@ void issueFirstPersonAction(ObjectID actorID, Bool alternate)
 		return;
 
 	if (!useUnitAction(actor, target, alternate) && !alternate)
-		fireAtObject(actor, target, PRIMARY_WEAPON);
+		fireAtObject(actor, target, getFirstPersonTriggerSlot(*actor));
 }
