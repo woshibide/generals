@@ -63,14 +63,14 @@ static const char* kPrimaryAssetEnvGenerals = "CNC_GENERALS_PATH";
 static const char* kPrimaryAssetEnvZH = "CNC_GENERALS_ZH_PATH";
 static const char* kPrimaryAssetIniKey = "AssetPath";
 static const char* kAssetPathSection = "Paths";
+static const char* kFirstPersonArchive = "GeneralsXFirstPerson.big";
 
 #if RTS_ZEROHOUR
 static const char* kBaseGeneralsAssetEnv = "CNC_GENERALS_PATH";
 static const char* kBaseGeneralsAssetIniKey = "GeneralsAssetPath";
 #endif
 
-// GeneralsX @bugfix UnicodeApocalypse 11/09/2026 True if the basename starts with "Patch" (e.g. PatchINI.big).
-static Bool isPatchArchiveFilename(const AsciiString& archivePath)
+static const char* archiveBasename(const AsciiString& archivePath)
 {
 	const char* raw = archivePath.str();
 	const char* lastSlash = strrchr(raw, '/');
@@ -80,8 +80,12 @@ static Bool isPatchArchiveFilename(const AsciiString& archivePath)
 		split = lastBackslash;
 	}
 
-	const char* baseName = (split != nullptr) ? (split + 1) : raw;
+	return (split != nullptr) ? (split + 1) : raw;
+}
 
+// GeneralsX @bugfix UnicodeApocalypse 11/09/2026 True if the basename starts with "Patch" (e.g. PatchINI.big).
+static Bool isPatchArchiveFilename(const char* baseName)
+{
 #ifdef _WIN32
 	return _strnicmp(baseName, "Patch", 5) == 0;
 #else
@@ -530,6 +534,16 @@ void StdBIGFileSystem::init() {
 
 #if RTS_ZEROHOUR
 	loadBaseGeneralsAssetsForZH(this, primaryAssetsDirectory);
+	// GeneralsX @feature Codex 27/11/2026 Mount the optional first-person models shipped with the executable.
+	AsciiString archivePath;
+	if (getExecutableDirectory(archivePath)) {
+		archivePath.concat('/');
+		archivePath.concat(kFirstPersonArchive);
+		if (TheLocalFileSystem->doesFileExist(archivePath.str()) && loadOneArchiveFile(archivePath, FALSE)) {
+			fprintf(stderr, "[ASSET_ROOT] Loaded first-person assets from '%s'\n", archivePath.str());
+			fflush(stderr);
+		}
+	}
 #endif
 }
 
@@ -709,6 +723,12 @@ Bool StdBIGFileSystem::loadBigFilesFromDirectory(AsciiString dir, AsciiString fi
 	Bool actuallyAdded = FALSE;
 	FilenameListIter it = filenameList.begin();
 	while (it != filenameList.end()) {
+		// An install containing only the engine's supplementary models is not a retail asset root.
+		const char* baseName = archiveBasename(*it);
+		if (equalsIgnoreCase(baseName, kFirstPersonArchive)) {
+			++it;
+			continue;
+		}
 #if RTS_ZEROHOUR
 		// TheSuperHackers @bugfix bobtista 18/11/2025 Skip duplicate INIZH.big in Data\INI to prevent CRC mismatches.
 		// English, Chinese, and Korean SKUs shipped with two INIZH.big files (one in Run directory, one in Run\Data\INI).
@@ -719,7 +739,7 @@ Bool StdBIGFileSystem::loadBigFilesFromDirectory(AsciiString dir, AsciiString fi
 		}
 #endif
 
-		if (isPatchArchiveFilename(*it)) {
+		if (isPatchArchiveFilename(baseName)) {
 			patchFilenameList.insert(*it);
 		} else if (loadOneArchiveFile(*it, overwrite)) {
 			actuallyAdded = TRUE;

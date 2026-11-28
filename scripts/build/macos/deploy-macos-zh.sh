@@ -69,6 +69,7 @@ mkdir -p "${RUNTIME_DIR}"
 
 echo "  Copying GeneralsXZH..."
 cp -v "${BINARY_SRC}" "${RUNTIME_DIR}/GeneralsXZH"
+cp -v "${BUILD_DIR}/GeneralsMD/GeneralsXFirstPerson.big" "${RUNTIME_DIR}/"
 chmod +x "${RUNTIME_DIR}/GeneralsXZH"
 
 echo "  Copying SDL3 libraries..."

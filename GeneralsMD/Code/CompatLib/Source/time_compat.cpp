@@ -50,14 +50,17 @@ void Sleep(DWORD ms)
 
 void GetLocalTime(SYSTEMTIME* st)
 {
-	time_t t = time(NULL);
-	struct tm* tm = localtime(&t);
-	st->wYear = tm->tm_year + 1900;
-	st->wMonth = tm->tm_mon + 1;
-	st->wDayOfWeek = tm->tm_wday;
-	st->wDay = tm->tm_mday;
-	st->wHour = tm->tm_hour;
-	st->wMinute = tm->tm_min;
-	st->wSecond = tm->tm_sec;
-	st->wMilliseconds = 0;
+	// GeneralsX @bugfix Codex 27/11/2026 Distinguish screenshots taken in the same second.
+	struct timespec now{};
+	clock_gettime(CLOCK_REALTIME, &now);
+	struct tm local{};
+	localtime_r(&now.tv_sec, &local);
+	st->wYear = local.tm_year + 1900;
+	st->wMonth = local.tm_mon + 1;
+	st->wDayOfWeek = local.tm_wday;
+	st->wDay = local.tm_mday;
+	st->wHour = local.tm_hour;
+	st->wMinute = local.tm_min;
+	st->wSecond = local.tm_sec;
+	st->wMilliseconds = now.tv_nsec / 1000000;
 }

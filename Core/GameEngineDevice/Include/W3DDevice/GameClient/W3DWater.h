@@ -73,6 +73,7 @@ public:
 
 	WaterRenderObjClass();
 	virtual ~WaterRenderObjClass() override;
+	Real getSkyBoxFarDistance() const;
 
 	/////////////////////////////////////////////////////////////////////////////
 	// Render Object Interface (W3D methods)

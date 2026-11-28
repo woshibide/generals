@@ -204,6 +204,18 @@ public:
 	virtual Coord3D get3DCameraDirection() const { Coord3D c={0,0,0}; return c; } ///< Returns the actual camera view direction
 	virtual void set3DCameraLookAt(const Coord3D &pos, const Coord3D &dir, Real roll) {} ///< Set the actual camera position and view direction
 
+	// GeneralsX @feature Codex 27/11/2026 Track a local infantry viewpoint independently of the RTS camera.
+	virtual Bool beginFirstPerson(ObjectID id) { return false; }
+	virtual void endFirstPerson() { m_firstPersonObjectID = INVALID_ID; m_firstPersonAim = AIM_HIP; }
+	enum FirstPersonAim { AIM_HIP, AIM_SIGHTS, AIM_SCOPE };
+	void setFirstPersonAim(FirstPersonAim mode) { m_firstPersonAim = mode; }
+	FirstPersonAim getFirstPersonAim() const { return m_firstPersonAim; }
+	Real getFirstPersonFov() const;
+	Bool isFirstPerson() const { return m_firstPersonObjectID != INVALID_ID; }
+	ObjectID getFirstPersonObjectID() const { return m_firstPersonObjectID; }
+	Real getFirstPersonYaw() const { return m_firstPersonYaw; }
+	void turnFirstPerson(Real yawDelta, Real pitchDelta);
+
 	virtual Real getZoom() { return m_zoom; }
 	virtual void setZoom(Real z) { m_zoom = z; }
 	virtual Real getHeightAboveGround() { return m_heightAboveGround; }
@@ -342,6 +354,10 @@ protected:
 	Real m_terrainHeightAtPivot;																///< Actual terrain height at camera pivot
 
 	ObjectID m_cameraLock;																			///< if nonzero, id of object that the camera should follow
+	ObjectID m_firstPersonObjectID = INVALID_ID;
+	Real m_firstPersonYaw = 0.0f;
+	Real m_firstPersonPitch = 0.0f;
+	FirstPersonAim m_firstPersonAim = AIM_HIP;
 	Drawable *m_cameraLockDrawable;															///< if nonzero, drawable of object that camera should follow.
 	CameraLockType m_lockType;																	///< are we following or just tethering?
 	Real m_lockDist;																						///< how far can we be when tethered?

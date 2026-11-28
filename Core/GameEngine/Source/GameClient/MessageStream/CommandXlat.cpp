@@ -3391,6 +3391,15 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 {
 	GameMessage::Type t = msg->getType();
 	GameMessageDisposition disp = KEEP_MESSAGE;
+#ifdef RTS_ZEROHOUR
+	if (t == GameMessage::MSG_META_TOGGLE_FIRST_PERSON)
+	{
+		TheGameClient->firstPersonInput().toggle();
+		return DESTROY_MESSAGE;
+	}
+	if (t == GameMessage::MSG_FIRST_PERSON_INPUT)
+		return KEEP_MESSAGE; // A release must reach logic even when a cinematic disables UI input.
+#endif
 	// We want to always be able to get to the options menu even during no input times and a clear game data message should always go through
 	if (t != GameMessage::MSG_META_OPTIONS && t != GameMessage::MSG_CLEAR_GAME_DATA &&
 			!TheInGameUI->getInputEnabled() && !isSystemMessage(msg))

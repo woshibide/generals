@@ -244,6 +244,25 @@ Bool View::isUserControlLocked() const
 	return m_userControlLockedUntilFrame > TheGameClient->getFrame();
 }
 
+Real View::getFirstPersonFov() const
+{
+	switch (m_firstPersonAim)
+	{
+	case AIM_SIGHTS: return DEG_TO_RADF(45.0f);
+	case AIM_SCOPE: return DEG_TO_RADF(18.0f);
+	default: return DEG_TO_RADF(65.0f);
+	}
+}
+
+void View::turnFirstPerson(Real yawDelta, Real pitchDelta)
+{
+	if (isFirstPerson())
+	{
+		m_firstPersonYaw = WWMath::Normalize_Angle(m_firstPersonYaw + yawDelta);
+		m_firstPersonPitch = WWMath::Clamp(m_firstPersonPitch + pitchDelta, DEG_TO_RADF(-85.0f), DEG_TO_RADF(85.0f));
+	}
+}
+
 //-------------------------------------------------------------------------------------------------
 /** project the 4 corners of this view into the world and return each point as a parameter,
 		the world points are at the requested Z */
@@ -303,6 +322,8 @@ PlaneClass::IntersectionResType View::getScreenCornerWorldPointsAtZ( Coord3D *to
 // ------------------------------------------------------------------------------------------------
 void View::xfer( Xfer *xfer )
 {
+	if (isFirstPerson() && (xfer->getXferMode() == XFER_LOAD || xfer->getXferMode() == XFER_SAVE))
+		endFirstPerson();
 
 	// version
 	XferVersion currentVersion = 1;

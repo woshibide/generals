@@ -347,6 +347,9 @@ void GameState::init()
 	addSnapshotBlock( "CHUNK_TerrainVisual",					TheTerrainVisual,					SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_GhostObject",						TheGhostObjectManager,		SNAPSHOT_SAVELOAD );
 
+	// GeneralsX @feature Codex 27/11/2026 Restore native infantry physics after loading a possessed unit.
+	addSnapshotBlock("CHUNK_InfantryControlHandoff", &TheGameLogic->getFirstPersonMovement(), SNAPSHOT_SAVELOAD);
+
 	// add all the snapshot objects to our list of data blocks for deep CRCs of logic
 	addSnapshotBlock( "CHUNK_TeamFactory",						TheTeamFactory,						SNAPSHOT_DEEPCRC_LOGICONLY );
 	addSnapshotBlock( "CHUNK_Players",								ThePlayerList,						SNAPSHOT_DEEPCRC_LOGICONLY );
@@ -616,6 +619,8 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 	{
 
 		// save file
+		if (which == SNAPSHOT_SAVELOAD)
+			TheGameClient->firstPersonInput().leave();
 		xferSaveData( &xferSave, which );
 
 	}
@@ -1502,6 +1507,9 @@ void GameState::xferSaveData( Xfer *xfer, SnapshotType which )
 
 			// get block name
 			blockName = blockInfo->blockName;
+			if (blockInfo->snapshot == &TheGameLogic->getFirstPersonMovement() &&
+				!TheGameLogic->getFirstPersonMovement().needsSavedHandoff())
+				continue;
 
 			DEBUG_LOG(("Looking at block '%s'", blockName.str()));
 

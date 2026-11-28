@@ -45,6 +45,8 @@
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Drawable;
+class Object;
+class LightClass;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 enum {MAX_WAYPOINTS=25};
@@ -229,6 +231,9 @@ public:
 	virtual Coord3D get3DCameraPosition() const override; ///< Returns the actual camera position
 	virtual Coord3D get3DCameraDirection() const override; ///< Returns the actual camera view direction
 	virtual void set3DCameraLookAt(const Coord3D &pos, const Coord3D &dir, Real roll) override; ///< Set the actual camera position and view direction
+	virtual Bool beginFirstPerson(ObjectID id) override;
+	virtual void endFirstPerson() override;
+	static ObjectID firstPersonObjectForCamera(const CameraClass *camera);
 
 	virtual void setCameraLock(ObjectID id) override;
 	virtual void setSnapMode( CameraLockType lockType, Real lockDist ) override;
@@ -252,6 +257,19 @@ public:
 	virtual void setGuardBandBias( const Coord2D *gb ) override { m_guardBandBias.x = gb->x; m_guardBandBias.y = gb->y; }
 
 private:
+
+	Object *getFirstPersonTarget(ObjectID id);
+	Bool updateFirstPersonCamera();
+#ifdef RTS_ZEROHOUR
+	void loadFirstPersonEquipment(const Object &unit);
+	void drawFirstPersonEquipment();
+	RenderObjClass *m_equipmentModel = nullptr;
+	CameraClass *m_equipmentCamera = nullptr;
+	LightClass *m_equipmentKeyLight = nullptr;
+	Bool m_equipmentIsLaptop = false;
+#endif
+	void updateTacticalCamera();
+	Real m_tacticalFov = DEG_TO_RADF(50.0f);
 
 	CameraClass *m_3DCamera;												///< camera representation for 3D scene
 	CameraClass *m_2DCamera;												///< camera for UI overlayed on top of 3D scene

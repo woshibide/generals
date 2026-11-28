@@ -166,6 +166,7 @@ SDL3Mouse::SDL3Mouse(SDL_Window* window)
  */
 SDL3Mouse::~SDL3Mouse(void)
 {
+	setRelativeMode(false);
 	releaseCapture();
 	// GeneralsX @bugfix BenderAI 18/02/2026 Temporarily disable debug logging (Phase 1.8)
 	// fprintf(stderr, "DEBUG: SDL3Mouse::~SDL3Mouse() destroyed\n");
@@ -570,7 +571,9 @@ void SDL3Mouse::setVisibility(Bool visible)
  */
 void SDL3Mouse::loseFocus()
 {
+	setRelativeMode(false);
 	m_LostFocus = true;           // GeneralsX @bugfix felipebraz 18/02/2026 Set focus flag
+	Mouse::loseFocus();
 	releaseCapture();
 }
 
@@ -580,7 +583,7 @@ void SDL3Mouse::loseFocus()
 void SDL3Mouse::regainFocus()
 {
 	m_LostFocus = false;          // GeneralsX @bugfix felipebraz 18/02/2026 Clear focus flag
-	// Capture may be re-enabled by game logic
+	Mouse::regainFocus();
 }
 
 /**
@@ -907,6 +910,9 @@ void SDL3Mouse::addSDLEvent(SDL_Event *event)
 	if (!event) {
 		return;
 	}
+	if (event->type == SDL_EVENT_MOUSE_MOTION && m_relativeMouse.collectMotion(event->motion)) {
+		return;
+	}
 
 	// Filter only mouse-related events
 	if (event->type != SDL_EVENT_MOUSE_MOTION &&
@@ -980,6 +986,12 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO *result)
 			// Should not happen (sentinel value)
 			memset(result, 0, sizeof(*result));
 			return;
+	}
+
+	// Keep button and wheel events anchored at the RTS pointer while mouse look owns motion.
+	if (isRelativeMode()) {
+		result->pos = m_currMouse.pos;
+		return;
 	}
 
 	// Scale from SDL logical window space to game internal resolution.

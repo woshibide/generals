@@ -200,6 +200,10 @@ void LookAtTranslator::setScreenEdgeScrollMode(ScreenEdgeScrollMode mode)
  */
 GameMessageDisposition LookAtTranslator::translateGameMessage(const GameMessage *msg)
 {
+#ifdef RTS_ZEROHOUR
+	if (TheGameClient->firstPersonInput().active())
+		return KEEP_MESSAGE;
+#endif
 	GameMessageDisposition disp = KEEP_MESSAGE;
 
 	GameMessage::Type t = msg->getType();
@@ -779,4 +783,19 @@ void LookAtTranslator::resetModes()
 	m_isPitching = FALSE;
 	m_isPitchingToDefault = FALSE;
 	m_isChangingFOV = FALSE;
+}
+
+// GeneralsX @feature Codex 27/11/2026 Transfer ownership even when edge scrolling has locked the mouse.
+void LookAtTranslator::releaseCameraControls()
+{
+	if (m_isScrolling)
+		stopScrolling();
+	resetModes();
+	for (Bool &direction : scrollDir)
+		direction = false;
+	TheTacticalView->setMouseLock(false);
+	TheInGameUI->setCameraRotateLeft(false);
+	TheInGameUI->setCameraRotateRight(false);
+	TheInGameUI->setCameraZoomIn(false);
+	TheInGameUI->setCameraZoomOut(false);
 }

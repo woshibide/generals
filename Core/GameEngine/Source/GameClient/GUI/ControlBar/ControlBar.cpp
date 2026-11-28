@@ -3835,6 +3835,11 @@ void ControlBar::showSpecialPowerShortcut()
 
 }
 
+Bool ControlBar::areSpecialPowerShortcutsVisible() const
+{
+	return m_specialPowerShortcutParent && !m_specialPowerShortcutParent->winIsHidden();
+}
+
 void ControlBar::hideSpecialPowerShortcut()
 {
 	if(!m_specialPowerShortcutParent)

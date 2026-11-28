@@ -73,6 +73,7 @@ mkdir -p "${RUNTIME_DIR}"
 # Copy executable (deploy as GeneralsXZH for run script compatibility)
 echo "  Copying GeneralsXZH..."
 cp -v "${BINARY_SRC}" "${RUNTIME_DIR}/GeneralsXZH"
+cp -v "${BUILD_DIR}/GeneralsMD/GeneralsXFirstPerson.big" "${RUNTIME_DIR}/"
 chmod +x "${RUNTIME_DIR}/GeneralsXZH"
 
 # Copy DXVK libraries

@@ -94,3 +94,9 @@ logs_*.zip
 /cmake/ngmp_env.cmake
 references/GameClient/
 references/GameServer/
+
+# Local private build: bundle with embedded retail assets, extracted reference data
+/dist/
+/mods/reference/
+macos-arm64-GeneralsXZH.zip
+*.dmg

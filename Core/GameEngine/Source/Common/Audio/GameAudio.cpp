@@ -282,6 +282,16 @@ void AudioManager::reset()
 //-------------------------------------------------------------------------------------------------
 void AudioManager::update()
 {
+	// GeneralsX @feature Codex 27/11/2026 Place the listener at the soldier's eye for every audio backend.
+	if (TheTacticalView->isFirstPerson())
+	{
+		const Coord3D eye = TheTacticalView->get3DCameraPosition();
+		const Coord3D direction = TheTacticalView->get3DCameraDirection();
+		setListenerPosition(&eye, &direction);
+		m_zoomVolume = 1.0f;
+		set3DVolumeAdjustment(m_zoomVolume);
+		return;
+	}
 	Coord3D cameraPivot = TheTacticalView->getPosition();
 	Real angle = TheTacticalView->getAngle();
 	Matrix3D rot = Matrix3D::Identity;

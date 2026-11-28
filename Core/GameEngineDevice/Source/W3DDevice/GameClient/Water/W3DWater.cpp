@@ -65,6 +65,7 @@
 #include "GameLogic/ScriptEngine.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
+#include "W3DDevice/GameClient/W3DView.h"
 #include "W3DDevice/GameClient/W3DPoly.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DCustomScene.h"
@@ -402,6 +403,15 @@ void WaterRenderObjClass::Get_Obj_Space_Bounding_Sphere(SphereClass & sphere) co
 	Vector3	ObjSpaceRadius(50000,50000,0);
 
 	sphere.Init(ObjSpaceCenter,ObjSpaceRadius.Length());
+}
+
+Real WaterRenderObjClass::getSkyBoxFarDistance() const
+{
+	if (!m_skyBox)
+		return 0.0f;
+	SphereClass bounds;
+	m_skyBox->Get_Obj_Space_Bounding_Sphere(bounds);
+	return bounds.Center.Length() + bounds.Radius;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1751,10 +1761,13 @@ void WaterRenderObjClass::Render(RenderInfoClass & rinfo)
 
 	// GeneralsX @bugfix Claude 05/07/2026 Guard against null m_skyBox: Create_Render_Obj("new_skybox") can fail
 	// when the skybox asset is unavailable (e.g. base Generals archives not found), causing a segfault here.
-	if (TheGlobalData && TheGlobalData->m_drawSkyBox && m_skyBox)
+	// GeneralsX @feature Codex 27/11/2026 Show the sky at infantry eye level without changing the map's RTS settings.
+	const Bool firstPerson = W3DView::firstPersonObjectForCamera(&rinfo.Camera) != INVALID_ID;
+	if (TheGlobalData && m_skyBox && (TheGlobalData->m_drawSkyBox || firstPerson))
 	{	//center skybox around camera
 		Vector3 pos=rinfo.Camera.Get_Position();
-		pos.Z = TheGlobalData->m_skyBoxPositionZ;
+		if (!firstPerson)
+			pos.Z = TheGlobalData->m_skyBoxPositionZ;
 		m_skyBox->Set_Position(pos);
 		m_skyBox->Render(rinfo);
 	}

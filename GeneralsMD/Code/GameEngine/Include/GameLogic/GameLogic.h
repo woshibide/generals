@@ -37,6 +37,7 @@
 #include "GameNetwork/NetworkDefs.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/GameMode.h"
+#include "GameLogic/FirstPersonMovement.h"
 #include "GameLogic/Module/UpdateModule.h"	// needed for DIRECT_UPDATEMODULE_ACCESS
 
 /*
@@ -101,6 +102,8 @@ public:
 	virtual void update() override;														///< update the world
 
 	void preUpdate();
+	const FirstPersonMovement &getFirstPersonMovement() const { return m_firstPersonMovement; }
+	FirstPersonMovement &getFirstPersonMovement() { return m_firstPersonMovement; }
 
 #if defined(RTS_DEBUG)
 	Int getNumberSleepyUpdates() const {return m_sleepyUpdates.size();} //For profiling, so not in Release.
@@ -260,6 +263,7 @@ protected:
 	virtual void loadPostProcess() override;
 
 private:
+	FirstPersonMovement m_firstPersonMovement;
 
 	void tryStartNewGame( Bool loadSaveGame );
 

@@ -95,6 +95,7 @@ echo "  Staging files to ${BUNDLE_DIR}..."
 # Binary
 echo "  + GeneralsXZH"
 cp "${BINARY_SRC}" "${BUNDLE_DIR}/GeneralsXZH"
+cp "${BUILD_DIR}/GeneralsMD/GeneralsXFirstPerson.big" "${BUNDLE_DIR}/"
 chmod +x "${BUNDLE_DIR}/GeneralsXZH"
 
 # DXVK libraries

@@ -293,6 +293,11 @@ public:
 	void refreshCursorCapture(); ///< refresh the mouse capture
 	Bool isCursorCaptured(); ///< true if the mouse is captured in the game window
 
+	// GeneralsX @feature Codex 27/11/2026 Provide unbounded, client-side mouse look on supported devices.
+	virtual Bool setRelativeMode(Bool enabled) { return !enabled; }
+	virtual Bool isRelativeMode() const { return false; }
+	virtual Coord2D consumeRelativeMotion() { const Coord2D zero = { 0.0f, 0.0f }; return zero; }
+
 	// access methods for the mouse data
 	const MouseIO *getMouseStatus() { return &m_currMouse; }							///< get current mouse status
 

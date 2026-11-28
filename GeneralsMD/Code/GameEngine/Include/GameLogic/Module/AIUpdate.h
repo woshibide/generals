@@ -480,6 +480,7 @@ public:
 	Bool computeQuickPath(const Coord3D *destination); ///< Computes a quick path to the destination.
 
 	Bool isMoving() const;
+	Bool hasMovementDestination() const { return m_locomotorGoalType == POSITION_ON_PATH || m_locomotorGoalType == POSITION_EXPLICIT || m_isMoving; }
 	Bool isMovingAwayFrom(Object *obj) const;
 
 	// the following routines should only be called by the AIInternalMoveToState.

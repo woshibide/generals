@@ -688,8 +688,10 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/Drawable/Update/SwayClientUpdate.cpp
 #    Source/GameClient/DrawGroupInfo.cpp
     Source/GameClient/Eva.cpp
+    Source/GameClient/FirstPersonInput.cpp
 #    Source/GameClient/FXList.cpp
     Source/GameClient/GameClient.cpp
+    Source/GameClient/FirstPersonAction.cpp
 #    Source/GameClient/GameClientDispatch.cpp
 #    Source/GameClient/GameText.cpp
 #    Source/GameClient/GlobalLanguage.cpp
@@ -1080,6 +1082,7 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/System/CrateSystem.cpp
 #    Source/GameLogic/System/Damage.cpp
     Source/GameLogic/System/GameLogic.cpp
+    Source/GameLogic/System/FirstPersonMovement.cpp
 #    Source/GameLogic/System/GameLogicDispatch.cpp
 #    Source/GameLogic/System/RankInfo.cpp
 #    Source/GameNetwork/Connection.cpp
@@ -1175,6 +1178,16 @@ if(SAGE_USE_NGMP)
         Source/GameNetwork/GeneralsOnline/NetworkMesh.cpp
         Source/GameNetwork/GeneralsOnline/NextGenTransport.cpp
     )
+endif()
+
+# GeneralsX @feature Codex 27/11/2026 Exercise movement at simulation tick rate without a renderer.
+add_executable(fp_movement_tests EXCLUDE_FROM_ALL Tests/FirstPersonMovementTests.cpp)
+target_include_directories(fp_movement_tests PRIVATE Include
+    "$<TARGET_PROPERTY:core_wwcommon,INTERFACE_INCLUDE_DIRECTORIES>")
+target_compile_features(fp_movement_tests PRIVATE cxx_std_20)
+target_link_libraries(fp_movement_tests PRIVATE core_libraries deps_utility)
+if(TARGET gamemath)
+    target_link_libraries(fp_movement_tests PRIVATE gamemath)
 endif()
 
 add_library(z_gameengine STATIC)

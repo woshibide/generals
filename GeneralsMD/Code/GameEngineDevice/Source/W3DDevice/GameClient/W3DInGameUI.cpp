@@ -436,6 +436,28 @@ void W3DInGameUI::draw()
 
 	postWindowDraw();
 
+	// GeneralsX @feature Codex 27/11/2026 Mark the same viewport center used by first-person picking.
+	if (TheTacticalView && TheTacticalView->isFirstPerson())
+	{
+		Int x, y;
+		TheTacticalView->getOrigin(&x, &y);
+		x += TheTacticalView->getWidth() / 2;
+		y += TheTacticalView->getHeight() / 2;
+		const Int radius = MAX(2, TheTacticalView->getHeight() / 360);
+		if (TheTacticalView->getFirstPersonAim() == View::AIM_SCOPE)
+		{
+			const Int span = TheTacticalView->getHeight() / 4;
+			const Color ink = GameMakeColor(10, 10, 10, 210);
+			TheDisplay->drawLine(x - span, y, x + span, y, 1.0f, ink);
+			TheDisplay->drawLine(x, y - span, x, y + span, 1.0f, ink);
+		}
+		else
+		{
+			TheDisplay->drawFillRect(x - radius, y - radius, 2 * radius + 1, 2 * radius + 1, GameMakeColor(0, 0, 0, 180));
+			TheDisplay->drawFillRect(x - radius + 1, y - radius + 1, 2 * radius - 1, 2 * radius - 1, GameMakeColor(255, 255, 255, 230));
+		}
+	}
+
 #ifdef EXTENDED_STATS
 	}
 #endif

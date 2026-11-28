@@ -10,6 +10,7 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 BUILD_DIR="${PROJECT_ROOT}/build/macos-vulkan"
 SDL3_LIB_DIR="${BUILD_DIR}/_deps/sdl3-build"
 SDL3_IMAGE_LIB_DIR="${BUILD_DIR}/_deps/sdl3_image-build"
+FONTCONFIG_ETC_DIR="${BUILD_DIR}/vcpkg_installed/arm64-osx/etc/fonts"
 GAMESPY_LIB="${BUILD_DIR}/libgamespy.dylib"
 DXVK_D3D8_LIB_INSTALL="${BUILD_DIR}/libdxvk_d3d8.0.dylib"
 DXVK_D3D9_LIB_INSTALL="${BUILD_DIR}/libdxvk_d3d9.0.dylib"
@@ -343,6 +344,19 @@ else
     echo "WARNING: ${DXVK_CONF_SRC} not found - terrain shaders may fail on macOS"
 fi
 
+# GeneralsX @bugfix Codex 27/11/2026 Preserve system font matching and use the writable user cache.
+if [[ -f "${FONTCONFIG_ETC_DIR}/fonts.conf" ]]; then
+    echo "  + Fontconfig config"
+    mkdir -p "${RESOURCES_DIR}/fontconfig"
+    xsltproc --novalid --nonet --output "${RESOURCES_DIR}/fontconfig/fonts.conf" \
+        "${PROJECT_ROOT}/resources/fontconfig/macos-bundle.xsl" "${FONTCONFIG_ETC_DIR}/fonts.conf"
+    if [[ -d "${FONTCONFIG_ETC_DIR}/conf.d" ]]; then
+        cp -R "${FONTCONFIG_ETC_DIR}/conf.d" "${RESOURCES_DIR}/fontconfig/conf.d"
+    fi
+else
+    echo "WARNING: ${FONTCONFIG_ETC_DIR}/fonts.conf not found - in-game font lookup may fail on macOS"
+fi
+
 # GeneralsX @feature felipebraz 26/09/2026 Bundle universal fonts into application resources.
 mkdir -p "${RESOURCES_DIR}/fonts"
 if [[ -d "${PROJECT_ROOT}/assets/fonts" ]]; then
@@ -380,6 +394,15 @@ fi
 # GeneralsX @bugfix fbraz3 20/03/2026 DXVK requires this env var on non-Win32; SDL3 matches game windowing layer
 export DXVK_WSI_DRIVER="SDL3"
 
+# GeneralsX @bugfix Codex 27/11/2026 Keep Fontconfig and DXVK writes outside the signed bundle.
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-${HOME}/Library/Caches}"
+export DXVK_STATE_CACHE_PATH="${DXVK_STATE_CACHE_PATH:-${XDG_CACHE_HOME}/GeneralsX/Generals/dxvk}"
+export DXVK_LOG_PATH="${DXVK_LOG_PATH:-${XDG_CACHE_HOME}/GeneralsX/Generals/logs}"
+mkdir -p "${DXVK_STATE_CACHE_PATH}"
+if [[ "${DXVK_LOG_PATH}" != none ]]; then
+    mkdir -p "${DXVK_LOG_PATH}"
+fi
+
 # DXVK HUD: kept opt-in. MoltenVK on macOS 26 can't compile DXVK's HUD shader.
 export DXVK_HUD="${DXVK_HUD:-0}"
 
@@ -399,6 +422,11 @@ fi
 
 if [[ -f "${RESOURCES_DIR}/dxvk.conf" ]]; then
     export DXVK_CONFIG_FILE="${RESOURCES_DIR}/dxvk.conf"
+fi
+
+if [[ -f "${RESOURCES_DIR}/fontconfig/fonts.conf" ]]; then
+    export FONTCONFIG_FILE="${RESOURCES_DIR}/fontconfig/fonts.conf"
+    export FONTCONFIG_PATH="${RESOURCES_DIR}/fontconfig"
 fi
 
 # GeneralsX @bugfix felipebraz 26/09/2026 Export GX_BUNDLE_FONTS so engine resolves staged fonts when CWD changes to asset root.

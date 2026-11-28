@@ -36,6 +36,7 @@
 
 // USER INCLUDES
 #include "GameClient/Mouse.h"
+#include "SDL3Device/GameClient/SDL3RelativeMouse.h"
 
 // FORWARD REFERENCES
 struct AnimatedCursor;
@@ -61,6 +62,9 @@ public:
 	virtual void setVisibility(Bool visible);
 	virtual void loseFocus();
 	virtual void regainFocus();
+	Bool setRelativeMode(Bool enabled) override { return m_relativeMouse.setEnabled(m_Window, enabled); }
+	Bool isRelativeMode() const override { return m_relativeMouse.isEnabled(); }
+	Coord2D consumeRelativeMotion() override { return m_relativeMouse.consumeMotion(); }
 
 	// SDL3-specific methods
 	// Fighter19 pattern: addSDLEvent() accepts raw SDL_Event directly
@@ -105,6 +109,7 @@ private:
 	UnsignedInt m_nextGetIndex;   // Read position (retrieve events from here)
 
 	SDL_Window* m_Window;
+	SDL3RelativeMouse m_relativeMouse;
 	Bool m_IsCaptured;
 	Bool m_IsVisible;
 	Bool m_LostFocus;             // GeneralsX @bugfix felipebraz 18/02/2026 Track window focus state

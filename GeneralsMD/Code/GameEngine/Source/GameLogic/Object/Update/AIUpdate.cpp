@@ -3471,6 +3471,10 @@ void AIUpdateInterface::privateForceAttackObject( Object *victim, Int maxShotsTo
 //-----------------------------------------------------------------------------------------
 void AIUpdateInterface::privateGuardRetaliate( Object *victim, const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
 {
+	// GeneralsX @feature Codex 27/11/2026 Keep automatic retaliation from replacing player aim.
+	if (cmdSource == CMD_FROM_AI && TheGameLogic->getFirstPersonMovement().controls(getObject()->getID()))
+		return;
+
 	if (!victim) {
 		return;
 	}
@@ -4528,6 +4532,9 @@ Bool AIUpdateInterface::canAutoAcquireWhileStealthed() const
 Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle )
 {
 	Object *obj = getObject();
+	// GeneralsX @feature Codex 27/11/2026 The possessed soldier fires on player commands.
+	if (TheGameLogic->getFirstPersonMovement().controls(obj->getID()))
+		return nullptr;
 
 	// if we're dead, we can't attack
 	if (obj->isEffectivelyDead())

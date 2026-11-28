@@ -168,6 +168,10 @@ WindowTranslator::~WindowTranslator()
 //=============================================================================
 GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage *msg)
 {
+#ifdef RTS_ZEROHOUR
+	if (TheGameClient->firstPersonInput().consumeRawInput(msg))
+		return DESTROY_MESSAGE;
+#endif
 	GameMessageDisposition disp = KEEP_MESSAGE;
 	Bool forceKeepMessage = FALSE;
 	WinInputReturnCode returnCode = WIN_INPUT_NOT_USED;

@@ -645,6 +645,8 @@ void Mouse::onResolutionChanged()
 //-------------------------------------------------------------------------------------------------
 void Mouse::onGameModeChanged(GameMode prev, GameMode next)
 {
+	if (prev != next)
+		setRelativeMode(false);
 	refreshCursorCapture();
 }
 
@@ -653,6 +655,7 @@ void Mouse::onGamePaused(Bool paused)
 {
 	if (paused)
 	{
+		setRelativeMode(false);
 		blockCapture(CursorCaptureBlockReason_Paused);
 	}
 	else
@@ -666,8 +669,7 @@ void Mouse::onGamePaused(Bool paused)
 //-------------------------------------------------------------------------------------------------
 void Mouse::reset()
 {
-
-	///@ todo Write Mouse::reset() if there needs to be anything here
+	setRelativeMode(false);
 
 	// reset the text of the cursor text
   if ( m_cursorTextDisplayString )

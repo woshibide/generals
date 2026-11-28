@@ -385,6 +385,22 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		return;
 	}
 
+#ifdef RTS_ZEROHOUR
+	// GeneralsX @feature Codex 27/11/2026 Possession input addresses a unit directly.
+	if (msg->getType() == GameMessage::MSG_FIRST_PERSON_INPUT)
+	{
+		if (msg->getArgumentCount() == 3 &&
+			msg->getArgumentDataType(0) == ARGUMENTDATATYPE_OBJECTID &&
+			msg->getArgumentDataType(1) == ARGUMENTDATATYPE_INTEGER &&
+			msg->getArgumentDataType(2) == ARGUMENTDATATYPE_REAL)
+		{
+			m_firstPersonMovement.setInput(msgPlayer, msg->getArgument(0)->objectID,
+				msg->getArgument(1)->integer, msg->getArgument(2)->real);
+		}
+		return;
+	}
+#endif
+
 	AIGroupPtr currentlySelectedGroup = nullptr;
 
 	if (isInGame())

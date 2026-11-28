@@ -250,6 +250,7 @@ echo "  Staging files to ${APP_DIR}..."
 # Binary
 echo "  + GeneralsXZH"
 cp "${BINARY_SRC}" "${BIN_DIR}/GeneralsXZH"
+cp "${BUILD_DIR}/GeneralsMD/GeneralsXFirstPerson.big" "${BIN_DIR}/"
 chmod +x "${BIN_DIR}/GeneralsXZH"
 
 # Icon
@@ -350,7 +351,8 @@ fi
 if [[ -f "${FONTCONFIG_ETC_DIR}/fonts.conf" ]]; then
     echo "  + Fontconfig config"
     mkdir -p "${RESOURCES_DIR}/fontconfig"
-    cp "${FONTCONFIG_ETC_DIR}/fonts.conf" "${RESOURCES_DIR}/fontconfig/fonts.conf"
+    xsltproc --novalid --nonet --output "${RESOURCES_DIR}/fontconfig/fonts.conf" \
+        "${PROJECT_ROOT}/resources/fontconfig/macos-bundle.xsl" "${FONTCONFIG_ETC_DIR}/fonts.conf"
     rm -rf "${RESOURCES_DIR}/fontconfig/conf.d"
     if [[ -d "${FONTCONFIG_ETC_DIR}/conf.d" ]]; then
         cp -R "${FONTCONFIG_ETC_DIR}/conf.d" "${RESOURCES_DIR}/fontconfig/conf.d"
@@ -401,6 +403,15 @@ fi
 # GeneralsX @bugfix fbraz3 20/03/2026 DXVK requires this env var on non-Win32; SDL3 matches game windowing layer
 export DXVK_WSI_DRIVER="SDL3"
 
+# GeneralsX @bugfix Codex 27/11/2026 Keep Fontconfig and DXVK writes outside the signed bundle.
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-${HOME}/Library/Caches}"
+export DXVK_STATE_CACHE_PATH="${DXVK_STATE_CACHE_PATH:-${XDG_CACHE_HOME}/GeneralsX/GeneralsZH/dxvk}"
+export DXVK_LOG_PATH="${DXVK_LOG_PATH:-${XDG_CACHE_HOME}/GeneralsX/GeneralsZH/logs}"
+mkdir -p "${DXVK_STATE_CACHE_PATH}"
+if [[ "${DXVK_LOG_PATH}" != none ]]; then
+    mkdir -p "${DXVK_LOG_PATH}"
+fi
+
 # DXVK HUD: kept opt-in. MoltenVK on macOS 26 cannot compile DXVK's HUD
 # pipeline shader (gl_DrawID / SPIR-V DrawIndex has no MSL equivalent yet).
 # Defaulting it on causes the swap chain blit pipeline to fail. Users wanting
@@ -411,6 +422,14 @@ if [[ -f "${RESOURCES_DIR}/MoltenVK_icd.json" ]]; then
     export VK_ICD_FILENAMES="${RESOURCES_DIR}/MoltenVK_icd.json"
     # GeneralsX @bugfix fbraz3 20/03/2026 Vulkan Loader 1.3.236+ uses VK_DRIVER_FILES; keep VK_ICD_FILENAMES for older loaders
     export VK_DRIVER_FILES="${RESOURCES_DIR}/MoltenVK_icd.json"
+fi
+
+# Prefer game assets embedded in the bundle (Resources/Generals, Resources/GeneralsZH) when present.
+if [[ -z "${CNC_GENERALS_PATH:-}" && -n "$(compgen -G "${RESOURCES_DIR}/Generals/*.big" 2>/dev/null)" ]]; then
+    export CNC_GENERALS_PATH="${RESOURCES_DIR}/Generals"
+fi
+if [[ -z "${CNC_GENERALS_ZH_PATH:-}" && -n "$(compgen -G "${RESOURCES_DIR}/GeneralsZH/*.big" 2>/dev/null)" ]]; then
+    export CNC_GENERALS_ZH_PATH="${RESOURCES_DIR}/GeneralsZH"
 fi
 
 # GeneralsX @bugfix BenderAI 01/04/2026 Select default Zero Hour asset path by .big presence, with GeneralsMD fallback.

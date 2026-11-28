@@ -705,6 +705,7 @@ public:
 	Bool canShowSpecialPowerShortcut() const;
 	void showSpecialPowerShortcut();
 	void hideSpecialPowerShortcut();
+	Bool areSpecialPowerShortcutsVisible() const;
 	void animateSpecialPowerShortcut( Bool isOn );
 
 	void setFullViewportHeight();
@@ -761,6 +762,7 @@ public:
 	// Functions for repositioning/resizing the control bar
 	void switchControlBarStage( ControlBarStages stage );
 	void toggleControlBarStage();
+	ControlBarStages getControlBarStage() const { return m_currentControlBarStage; }
 
 	const Image *getStarImage();
 

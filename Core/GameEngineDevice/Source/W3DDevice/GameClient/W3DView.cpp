@@ -76,6 +76,9 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Object.h"
+#ifdef RTS_ZEROHOUR
+#include "GameLogic/Weapon.h"
+#endif
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/TerrainLogic.h"									///< @todo This should be TerrainVisual (client side)
 #include "Common/AudioEventInfo.h"
@@ -87,6 +90,7 @@
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DView.h"
+#include "W3DDevice/GameClient/W3DWater.h"
 #include "d3dx8math.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
@@ -104,6 +108,7 @@ Real TheW3DFrameLengthInMsec = MSEC_PER_LOGICFRAME_REAL; // default is 33msec/fr
 static const Real DRAWABLE_OVERSCAN = 75.0f;  ///< 3D world coords of how much to overscan in the 3D screen region
 
 constexpr const Real NearZ = MAP_XY_FACTOR; ///< Set the near to MAP_XY_FACTOR. Improves z buffer resolution.
+constexpr const Real FirstPersonNearZ = 0.5f;
 
 //=================================================================================================
 inline Real minf(Real a, Real b) { if (a < b) return a; else return b; }
@@ -197,6 +202,11 @@ W3DView::W3DView()
 W3DView::~W3DView()
 {
 
+#ifdef RTS_ZEROHOUR
+	REF_PTR_RELEASE( m_equipmentModel );
+	REF_PTR_RELEASE( m_equipmentCamera );
+	REF_PTR_RELEASE( m_equipmentKeyLight );
+#endif
 	REF_PTR_RELEASE( m_2DCamera );
 	REF_PTR_RELEASE( m_3DCamera );
 
@@ -239,7 +249,10 @@ void W3DView::setWidth(Int width)
 
 	//we want to maintain the same scale, so we'll need to adjust the fov.
 	//default W3D fov for full-screen is 50 degrees.
-	m_3DCamera->Set_View_Plane((Real)width/(Real)TheDisplay->getWidth()*DEG_TO_RADF(50.0f),-1);
+	const Real tacticalFov = (Real)width / (Real)TheDisplay->getWidth() * DEG_TO_RADF(50.0f);
+	if (isFirstPerson())
+		m_tacticalFov = tacticalFov;
+	m_3DCamera->Set_View_Plane(isFirstPerson() ? getFirstPersonFov() : tacticalFov, -1);
 
 	m_cameraAreaConstraintsValid = false;
 	m_recalcCamera = true;
@@ -831,7 +844,9 @@ void W3DView::updateCameraClipPlanes(const Matrix3D &transform)
 		}
 	}
 
-	m_3DCamera->Set_Clip_Planes(NearZ, farZ);
+	if (isFirstPerson() && TheWaterRenderObj)
+		farZ = maxf(farZ, TheWaterRenderObj->getSkyBoxFarDistance());
+	m_3DCamera->Set_Clip_Planes(isFirstPerson() ? FirstPersonNearZ : NearZ, farZ);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -840,8 +855,11 @@ void W3DView::setCameraTransform(const Matrix3D &transform)
 {
 	m_lastScreenToTerrainValid = false;
 
+	if (isFirstPerson())
+		m_3DCamera->Set_View_Plane(getFirstPersonFov());
 #if defined(RTS_DEBUG)
-	m_3DCamera->Set_View_Plane( m_FOV, -1 );
+	else
+		m_3DCamera->Set_View_Plane(m_FOV);
 #endif
 
 	m_3DCamera->Set_Transform(transform);
@@ -925,10 +943,242 @@ void W3DView::set3DCameraLookAt(const Coord3D &pos, const Coord3D &dir, Real rol
 	m_recalcCamera = false;
 }
 
+// GeneralsX @feature Codex 27/11/2026 Use the animated infantry head and keep its camera local to this client.
+Object *W3DView::getFirstPersonTarget(ObjectID id)
+{
+	if (id == INVALID_ID || !TheGameLogic || !TheGameClient || !TheDisplay || !m_3DCamera ||
+	    isUserControlLocked() || isDoingScriptedCamera() || m_isCameraSlaved ||
+	    TheDisplay->isLetterBoxed() || TheDisplay->isMoviePlaying())
+		return nullptr;
+
+	const GameMode mode = TheGameLogic->getGameMode();
+	if (mode != GAME_SKIRMISH && mode != GAME_SINGLE_PLAYER)
+		return nullptr;
+
+	Object *unit = TheGameLogic->findObjectByID(id);
+	if (!unit || !unit->getDrawable() || !unit->isKindOf(KINDOF_INFANTRY) || !unit->isLocallyControlled() ||
+	    unit->isEffectivelyDead() || unit->isDestroyed() || unit->getContainedBy())
+		return nullptr;
+	return unit;
+}
+
+Bool W3DView::beginFirstPerson(ObjectID id)
+{
+	Object *unit = getFirstPersonTarget(id);
+	if (!unit || isFirstPerson())
+		return false;
+
+	m_tacticalFov = m_3DCamera->Get_Horizontal_FOV();
+	m_firstPersonObjectID = id;
+	m_firstPersonYaw = unit->getOrientation();
+	m_firstPersonPitch = 0.0f;
+	m_3DCamera->Set_View_Plane(getFirstPersonFov());
+#ifdef RTS_ZEROHOUR
+	loadFirstPersonEquipment(*unit);
+#endif
+	return updateFirstPersonCamera();
+}
+
+void W3DView::endFirstPerson()
+{
+	if (isFirstPerson())
+	{
+#ifdef RTS_ZEROHOUR
+		REF_PTR_RELEASE(m_equipmentModel);
+#endif
+		View::endFirstPerson();
+		m_3DCamera->Set_View_Plane(m_tacticalFov);
+		forceRedraw();
+	}
+}
+
+#ifdef RTS_ZEROHOUR
+// GeneralsX @feature Codex 27/11/2026 Choose cosmetic equipment from existing infantry abilities and weapons.
+void W3DView::loadFirstPersonEquipment(const Object &unit)
+{
+	m_equipmentIsLaptop = unit.hasSpecialPower(SPECIAL_BLACKLOTUS_CAPTURE_BUILDING) ||
+	                      unit.hasSpecialPower(SPECIAL_HACKER_DISABLE_BUILDING);
+	const char *model = nullptr;
+	if (m_equipmentIsLaptop)
+		model = "FPLaptop";
+	else if (const Weapon *weapon = unit.getWeaponInWeaponSlot(PRIMARY_WEAPON))
+	{
+		switch (weapon->getDamageType())
+		{
+			case DAMAGE_SNIPER:
+				model = "FPSniper";
+				break;
+			case DAMAGE_SMALL_ARMS:
+			{
+				const AsciiString &side = unit.getTemplate()->getDefaultOwningSide();
+				if (unit.hasSpecialPower(SPECIAL_REMOTE_CHARGES))
+					model = "FPGunner";
+				else if (side.startsWithNoCase("GLA") || side.startsWithNoCase("China"))
+					model = "FPAKRifle";
+				else
+					model = "FPRifle";
+				break;
+			}
+			case DAMAGE_GATTLING:
+				model = "FPGunner";
+				break;
+			default:
+				break;
+		}
+	}
+	if (model)
+		m_equipmentModel = W3DDisplay::m_assetManager->Create_Render_Obj(model);
+	if (m_equipmentModel && !m_equipmentCamera)
+	{
+		m_equipmentCamera = NEW_REF(CameraClass, ());
+		m_equipmentCamera->Set_Clip_Planes(0.025f, 4.0f);
+		m_equipmentKeyLight = NEW_REF(LightClass, (LightClass::DIRECTIONAL));
+		m_equipmentKeyLight->Set_Ambient(Vector3(0, 0, 0));
+		m_equipmentKeyLight->Set_Diffuse(Vector3(0.72f, 0.77f, 0.84f));
+	}
+}
+
+// GeneralsX @feature Codex 27/11/2026 Render held equipment in its own depth pass after the battlefield.
+void W3DView::drawFirstPersonEquipment()
+{
+	if (!m_equipmentModel || getFirstPersonAim() == AIM_SCOPE)
+		return;
+
+	// Keep the same orientation as the world camera so the map's sunlight follows the soldier's turns.
+	Matrix3D camera = m_3DCamera->Get_Transform();
+	const Vector3 origin(0, 0, 0);
+	camera.Set_Translation(origin);
+	m_equipmentCamera->Set_Transform(camera);
+	const ViewportClass &viewport = m_3DCamera->Get_Viewport();
+	m_equipmentCamera->Set_Viewport(viewport.Min, viewport.Max);
+	const Real halfHeight = 0.48f;
+	const Real halfWidth = halfHeight * m_3DCamera->Get_Aspect_Ratio();
+	m_equipmentCamera->Set_View_Plane(Vector2(-halfWidth, -halfHeight), Vector2(halfWidth, halfHeight));
+
+	// The models use +X forward, +Y left, +Z up. The weapon origin sits on the sight line.
+	Matrix3D pose;
+	pose.Set(-camera.Get_Z_Vector(), -camera.Get_X_Vector(), camera.Get_Y_Vector(), origin);
+	if (m_equipmentIsLaptop)
+	{
+		// GeneralsX @tweak Codex 27/11/2026 Keep both carrying hands in frame and leave the reticle clear.
+		pose.Translate(2.50f, -0.65f, -0.61f);
+		pose.Rotate_Z(0.18f);
+	}
+	else
+	{
+		if (getFirstPersonAim() == AIM_SIGHTS)
+			pose.Translate(0.18f, 0.0f, -0.005f);
+		else
+		{
+			pose.Translate(0.12f, -0.27f, -0.185f);
+			pose.Rotate_Z(0.20f);
+			pose.Rotate_Y(-0.10f);
+		}
+		// A recorded shot drives a short client-only kick, including while strafing.
+		const Object *unit = TheGameLogic->findObjectByID(getFirstPersonObjectID());
+		const UnsignedInt lastShot = unit ? unit->getLastShotFiredFrame() : 0;
+		const UnsignedInt elapsed = TheGameLogic->getFrame() - lastShot;
+		if (lastShot && elapsed < 4)
+		{
+			const Real kick = (4 - elapsed) * 0.25f;
+			pose.Translate(-0.045f * kick, 0.0f, 0.0f);
+			pose.Rotate_Y(-0.025f * kick);
+		}
+	}
+	m_equipmentModel->Set_Transform(pose);
+
+	m_equipmentCamera->Apply();
+	DX8Wrapper::Clear(false, true, origin);
+	// Blend the map light with a neutral sky fill so the sights stay legible when facing the sun.
+	LightEnvironmentClass &mapLight = W3DDisplay::m_3DScene->getDefaultLightEnv();
+	LightEnvironmentClass lighting = mapLight;
+	Vector3 ambient = mapLight.Get_Equivalent_Ambient() * 0.40f + Vector3(0.46f, 0.49f, 0.53f);
+	lighting.Set_Output_Ambient(ambient);
+	Matrix3D key;
+	const Vector3 towardsKey = -0.48f * camera.Get_X_Vector() + 0.72f * camera.Get_Y_Vector() + 0.50f * camera.Get_Z_Vector();
+	key.Look_At_Dir(origin, towardsKey, 0.0f);
+	m_equipmentKeyLight->Set_Transform(key);
+	lighting.Add_Light(*m_equipmentKeyLight);
+	lighting.Pre_Render_Update(camera);
+	RenderInfoClass rinfo(*m_equipmentCamera);
+	rinfo.light_environment = &lighting;
+	WW3D::Render(*m_equipmentModel, rinfo);
+	DX8Wrapper::Set_Light_Environment(&mapLight);
+	m_3DCamera->Apply();
+	TheDX8MeshRenderer.Set_Camera(m_3DCamera);
+}
+#endif
+
+ObjectID W3DView::firstPersonObjectForCamera(const CameraClass *camera)
+{
+	if (!TheTacticalView || !TheTacticalView->isFirstPerson())
+		return INVALID_ID;
+	const W3DView *view = static_cast<const W3DView *>(TheTacticalView);
+	return view->get3DCamera() == camera ? view->getFirstPersonObjectID() : INVALID_ID;
+}
+
+static Coord3D getInfantryEyePosition(const Object &unit)
+{
+	Drawable *draw = unit.getDrawable();
+	Coord3D eye = *draw->getPosition();
+	const Real standingHeight = maxf(FirstPersonNearZ, unit.getGeometryInfo().getMaxHeightAbovePosition() * 0.85f);
+	Real stance = 1.0f;
+#if RTS_ZEROHOUR
+	stance = TheGameLogic->getFirstPersonMovement().getEyeHeightScale(unit.getID());
+#endif
+	if (draw->getModelConditionFlags().test(MODELCONDITION_PRONE))
+		stance = minf(stance, 0.3f);
+	eye.z += standingHeight * stance;
+	for (DrawModule **module = draw->getDrawModules(); *module; ++module)
+	{
+		W3DModelDraw *model = dynamic_cast<W3DModelDraw *>(*module);
+		RenderObjClass *object = model ? model->getRenderObject() : nullptr;
+		if (!object)
+			continue;
+		const Int boneCount = object->Get_Num_Bones();
+		for (Int i = 1; i < boneCount; ++i)
+		{
+			const char *name = object->Get_Bone_Name(i);
+			if (!name)
+				continue;
+			// Retail skeletons use names such as "AIRNGR HEAD" and "NIHERO HEAD".
+			const char *separator = strrchr(name, ' ');
+			if (stricmp(separator ? separator + 1 : name, "HEAD") == 0)
+			{
+				const Vector3 head = object->Get_Bone_Transform(i).Get_Translation();
+				eye.x = head.X;
+				eye.y = head.Y;
+				eye.z = stance < 1.0f ? minf(head.Z, eye.z) : head.Z;
+				return eye;
+			}
+		}
+	}
+
+	return eye;
+}
+
+Bool W3DView::updateFirstPersonCamera()
+{
+	if (!isFirstPerson())
+		return false;
+	Object *unit = getFirstPersonTarget(m_firstPersonObjectID);
+	if (!unit)
+	{
+		endFirstPerson();
+		return false;
+	}
+	const Real horizontal = WWMath::Cos(m_firstPersonPitch);
+	const Coord3D dir = { horizontal * WWMath::Cos(m_firstPersonYaw),
+	                      horizontal * WWMath::Sin(m_firstPersonYaw), WWMath::Sin(m_firstPersonPitch) };
+	set3DCameraLookAt(getInfantryEyePosition(*unit), dir, 0.0f);
+	return true;
+}
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void W3DView::reset()
 {
+	endFirstPerson();
 	View::reset();
 
 	// Just in case...
@@ -1374,6 +1624,21 @@ void W3DView::stepView()
 //DECLARE_PERF_TIMER(W3DView_updateView)
 void W3DView::update()
 {
+	if (!updateFirstPersonCamera())
+		updateTacticalCamera();
+
+	if (TheScriptEngine->isTimeFast())
+		return;
+#ifdef DO_SEISMIC_SIMULATIONS
+	TheTerrainVisual->updateSeismicSimulations();
+#endif
+	Region3D axisAlignedRegion;
+	getAxisAlignedViewRegion(axisAlignedRegion);
+	TheGameClient->iterateDrawablesInRegion(&axisAlignedRegion, drawDrawable, nullptr);
+}
+
+void W3DView::updateTacticalCamera()
+{
 	//USE_PERF_TIMER(W3DView_updateView)
 	Bool didScriptedMovement = false;
 
@@ -1693,16 +1958,6 @@ void W3DView::update()
 		m_recalcCamera = false;
 	}
 
-#ifdef DO_SEISMIC_SIMULATIONS
-	TheTerrainVisual->updateSeismicSimulations();
-#endif
-
-	Region3D axisAlignedRegion;
-	getAxisAlignedViewRegion(axisAlignedRegion);
-
-	// render all of the visible Drawables
-	/// @todo this needs to use a real region partition or something
-	TheGameClient->iterateDrawablesInRegion( &axisAlignedRegion, drawDrawable, nullptr );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1933,6 +2188,11 @@ void W3DView::draw()
 		Coord2D deltaScroll;
 		W3DShaderManager::filterPostRender(m_viewFilter, m_viewFilterMode, deltaScroll, doExtraRender);
 	}
+
+#ifdef RTS_ZEROHOUR
+	if (isFirstPerson())
+		drawFirstPersonEquipment();
+#endif
 
 	if( TheGlobalData->m_debugAI )
 	{
@@ -3437,6 +3697,8 @@ void W3DView::pitchCameraOneFrame()
 //-------------------------------------------------------------------------------------------------
 void W3DView::setUserControlled(Bool value)
 {
+	if (!value && isFirstPerson())
+		endFirstPerson();
 	if (m_isUserControlled != value)
 	{
 		m_isUserControlled = value;
@@ -3769,7 +4031,7 @@ bool W3DView::getDesiredTerrainDrawSize(ICoord2D &dimensions) const
 
 	const Real cameraPitch = asin(fabs(m_3DCamera->Get_Forward_Dir().Z));
 
-	if (cameraPitch > ViewDefaultLowPitchRadians || !m_isUserControlled)
+	if (!isFirstPerson() && (cameraPitch > ViewDefaultLowPitchRadians || !m_isUserControlled))
 	{
 		// TheSuperHackers @info The scripted camera always uses the regular draw sizes
 		// and uses terrain oversize if it needs to enlarge.
@@ -3804,7 +4066,7 @@ void W3DView::updateTerrain()
 
 	RefRenderObjListIterator *it = W3DDisplay::m_3DScene->createLightsIterator();
 
-	const Vector3 cameraPivot(m_pos.x, m_pos.y, m_pos.z);
+	const Vector3 cameraPivot = isFirstPerson() ? m_3DCamera->Get_Position() : Vector3(m_pos.x, m_pos.y, m_pos.z);
 
 	TheTerrainRenderObject->updateCenter(m_3DCamera, &cameraPivot, it);
 

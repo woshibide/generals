@@ -51,6 +51,7 @@ public:
 	virtual GameMessageDisposition translateGameMessage(const GameMessage *msg) override;
 	virtual const ICoord2D* getRMBScrollAnchor(); // get m_anchor ICoord2D if we're RMB scrolling
 	Bool hasMouseMovedRecently();
+	void releaseCameraControls();
 	void setCurrentPos( const ICoord2D& pos );
 	void setScreenEdgeScrollMode(ScreenEdgeScrollMode mode);
 

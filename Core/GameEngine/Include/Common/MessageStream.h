@@ -438,6 +438,9 @@ public:
 
 		MSG_META_PLACE_BEACON,
 		MSG_META_REMOVE_BEACON,
+#ifdef RTS_ZEROHOUR
+		MSG_META_TOGGLE_FIRST_PERSON,
+#endif
 
 		MSG_END_META_MESSAGES,											///< Marker to delineate "meta" messages
 
@@ -604,6 +607,10 @@ public:
 		MSG_LOGIC_CRC,															///< CRC from the logic passed around in a network game :)
 		MSG_SET_MINE_CLEARING_DETAIL,								///< CRC from the logic passed around in a network game :)
 		MSG_ENABLE_RETALIATION_MODE,								///< Turn retaliation mode on or off.
+#ifdef RTS_ZEROHOUR
+		// GeneralsX @feature Codex 27/11/2026 Record direct control without renumbering retail orders.
+		MSG_FIRST_PERSON_INPUT,  ///< (objectID, buttons, yaw in radians)
+#endif
 
 		MSG_BEGIN_DEBUG_NETWORK_MESSAGES = 1900,		///< network messages that exist only in debug/internal builds. all grouped separately.
 

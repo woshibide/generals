@@ -463,6 +463,7 @@ void GameClient::init()
 /** Reset the game client for a new game */
 void GameClient::reset()
 {
+	m_firstPersonInput.leave(false);
 	Drawable *draw, *nextDraw;
 //	m_drawableHash.clear();
 //	m_drawableHash.resize(DRAWABLE_HASH_SIZE);
@@ -587,7 +588,8 @@ void GameClient::update()
 	}
 
 
-  if (TheInGameUI->isCameraTrackingDrawable())
+  m_firstPersonInput.update();
+  if (!m_firstPersonInput.active() && TheInGameUI->isCameraTrackingDrawable())
   {
     Drawable *draw = TheInGameUI->getFirstSelectedDrawable();
     if ( draw )
@@ -1406,6 +1408,8 @@ void GameClient::xferDrawableTOC( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void GameClient::xfer( Xfer *xfer )
 {
+	if (xfer->getXferMode() == XFER_LOAD)
+		m_firstPersonInput.leave(false);
 
 	// version
 	XferVersion currentVersion = 3;

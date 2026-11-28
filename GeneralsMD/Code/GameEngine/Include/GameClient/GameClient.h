@@ -35,6 +35,7 @@
 #include "Common/SubsystemInterface.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/Drawable.h"
+#include "GameClient/FirstPersonInput.h"
 
 // forward declarations
 class AsciiString;
@@ -100,6 +101,7 @@ public:
 	void step(); ///< Do one fixed time step
 
 	void updateHeadless();
+	FirstPersonInput &firstPersonInput() { return m_firstPersonInput; }
 
 	void addDrawableToLookupTable( Drawable *draw );			///< add drawable ID to hash lookup table
 	void removeDrawableFromLookupTable( Drawable *draw );	///< remove drawable ID from hash lookup table
@@ -185,6 +187,7 @@ protected:
 private:
 
 	Intro* m_intro;
+	FirstPersonInput m_firstPersonInput;
 	UnsignedInt m_renderedObjectCount;													///< Keeps track of the number of rendered objects -- resets each frame.
 
 	//---------------------------------------------------------------------------

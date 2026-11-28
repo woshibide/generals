@@ -456,6 +456,7 @@ void GameLogic::init()
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset()
 {
+	m_firstPersonMovement.reset();
 	m_thingTemplateBuildableOverrides.clear();
 	m_controlBarOverrides.clear();
 
@@ -4103,6 +4104,7 @@ void GameLogic::update()
 
 	// update partition info
 	{
+		m_firstPersonMovement.update();
 		ThePartitionManager->UPDATE();
 	}
 
@@ -5161,6 +5163,7 @@ void GameLogic::xferObjectTOC( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void GameLogic::prepareLogicForObjectLoad()
 {
+	m_firstPersonMovement.reset();
 
 	//
 	// this is a band-aid :(

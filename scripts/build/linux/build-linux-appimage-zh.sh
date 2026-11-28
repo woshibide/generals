@@ -145,6 +145,7 @@ rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/bin" "${APPDIR}/usr/lib" "${APPDIR}/usr/share/applications" "${APPDIR}/usr/share/icons/hicolor/512x512/apps"
 
 cp "${BINARY_SRC}" "${APPDIR}/usr/bin/GeneralsXZH"
+cp "${BUILD_DIR}/GeneralsMD/GeneralsXFirstPerson.big" "${APPDIR}/usr/bin/"
 chmod +x "${APPDIR}/usr/bin/GeneralsXZH"
 cp "${GAMESPY_LIB}" "${APPDIR}/usr/lib/"
 copy_optional_libs "${DXVK_LIB_DIR}" "libdxvk_d3d8.so*"

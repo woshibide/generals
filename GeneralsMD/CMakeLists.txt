@@ -11,6 +11,15 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 # Add main build targets
 add_subdirectory(Code)
 
+# GeneralsX @build Codex 27/11/2026 Keep the optional art archive alongside the game in every configuration.
+set(first_person_archive "${CMAKE_SOURCE_DIR}/assets/first-person/GeneralsXFirstPerson.big")
+add_custom_target(z_first_person_assets
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:z_generals>"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${first_person_archive}" "$<TARGET_FILE_DIR:z_generals>"
+    DEPENDS "${first_person_archive}"
+    VERBATIM)
+add_dependencies(z_generals z_first_person_assets)
+
 # If we are building on windows for windows, try and get the game install path from the registry.
 if("${CMAKE_HOST_SYSTEM}" MATCHES "Windows" AND "${CMAKE_SYSTEM}" MATCHES "Windows")
     include(${CMAKE_SOURCE_DIR}/cmake/registry.cmake)
@@ -38,48 +47,16 @@ if("${CMAKE_HOST_SYSTEM}" MATCHES "Windows" AND "${CMAKE_SYSTEM}" MATCHES "Windo
 endif()
 
 if(RTS_INSTALL_PREFIX_ZEROHOUR)
-    install(TARGETS z_generals RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
-    install(FILES $<TARGET_PDB_FILE:z_generals> DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
-
-    if(TARGET z_worldbuilder)
-        install(TARGETS z_worldbuilder RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
-        install(FILES $<TARGET_PDB_FILE:z_worldbuilder> DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
-    endif()
-
-    if(TARGET core_particleeditor)
-        install(TARGETS core_particleeditor RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
-        install(FILES $<TARGET_PDB_FILE:core_particleeditor> DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
-    endif()
-
-    if(TARGET core_debugwindow)
-        install(TARGETS core_debugwindow RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
-        install(FILES $<TARGET_PDB_FILE:core_debugwindow> DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
-    endif()
-
-    if(TARGET z_guiedit)
-        install(TARGETS z_guiedit RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
-        install(FILES $<TARGET_PDB_FILE:z_guiedit> DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
-    endif()
-
-    if(TARGET z_imagepacker)
-        install(TARGETS z_imagepacker RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
-        install(FILES $<TARGET_PDB_FILE:z_imagepacker> DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
-    endif()
-
-    if(TARGET z_mapcachebuilder)
-        install(TARGETS z_mapcachebuilder RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
-        install(FILES $<TARGET_PDB_FILE:z_mapcachebuilder> DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
-    endif()
-
-    if(TARGET z_w3dview)
-        install(TARGETS z_w3dview RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
-        install(FILES $<TARGET_PDB_FILE:z_w3dview> DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
-    endif()
-
-    if(TARGET z_wdump)
-        install(TARGETS z_wdump RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
-        install(FILES $<TARGET_PDB_FILE:z_wdump> DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
-    endif()
+    install(FILES "${first_person_archive}" DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
+    foreach(install_target IN ITEMS z_generals z_worldbuilder core_particleeditor core_debugwindow
+                          z_guiedit z_imagepacker z_mapcachebuilder z_w3dview z_wdump)
+        if(TARGET ${install_target})
+            install(TARGETS ${install_target} RUNTIME DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
+            if(MSVC)
+                install(FILES "$<TARGET_PDB_FILE:${install_target}>" DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" OPTIONAL)
+            endif()
+        endif()
+    endforeach()
 else()
     message(STATUS "Zero Hour install path not found. Registry keys for 'Command and Conquer Generals Zero Hour' not found. "
                    "Zero Hour targets will be built, but not installed. "

@@ -184,6 +184,7 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "END_CAMERA_ZOOM_OUT",											GameMessage::MSG_META_END_CAMERA_ZOOM_OUT },
 	{ "CAMERA_RESET",															GameMessage::MSG_META_CAMERA_RESET },
 #ifdef RTS_ZEROHOUR
+	{ "TOGGLE_FIRST_PERSON", GameMessage::MSG_META_TOGGLE_FIRST_PERSON },
 	{ "TOGGLE_CAMERA_TRACKING_DRAWABLE",					GameMessage::MSG_META_TOGGLE_CAMERA_TRACKING_DRAWABLE },
 #endif
 	{ "TOGGLE_FAST_FORWARD_REPLAY",								GameMessage::MSG_META_TOGGLE_FAST_FORWARD_REPLAY },
@@ -577,6 +578,13 @@ void MetaEventTranslator::onKeyEvent(const GameMessage *msg, GameMessageDisposit
 		if (!isMessageUsable(map->m_usableIn))
 			continue;
 
+#ifdef RTS_ZEROHOUR
+		// An unbound toggle must also ignore the translator's modifier-only transitions.
+		if (map->m_meta == GameMessage::MSG_META_TOGGLE_FIRST_PERSON &&
+		    ((map->m_key == MK_NONE && map->m_modState == NONE) ||
+		     ((map->m_key == key || map->m_key == MK_NONE) && !TheGameClient->firstPersonInput().canToggle())))
+			continue;
+#endif
 		// check for the special case of mods-only-changed.
 		if (
 				map->m_key == MK_NONE &&
@@ -718,6 +726,17 @@ MetaMapRec *MetaMap::getMetaMapRec(GameMessage::Type t)
 	m->m_category = CATEGORY_MISC;
 	m->m_description.clear();
 	m->m_displayName.clear();
+#ifdef RTS_ZEROHOUR
+	// GeneralsX @feature Codex 27/11/2026 Apply infantry control defaults before reading CommandMap overrides.
+	if (t == GameMessage::MSG_META_TOGGLE_FIRST_PERSON)
+	{
+		m->m_key = MK_V;
+		m->m_usableIn = COMMANDUSABLE_GAME;
+		m->m_category = CATEGORY_CONTROL;
+		m->m_displayName = TheGameText->FETCH_OR_SUBSTITUTE("GUI:FirstPerson", L"First-person controls");
+		m->m_description = TheGameText->FETCH_OR_SUBSTITUTE("GUI:FirstPersonDescription", L"Control one selected infantry unit or return to the tactical view.");
+	}
+#endif
 	m->m_next = m_metaMaps;
 	m_metaMaps = m;
 
@@ -744,6 +763,9 @@ MetaMapRec *MetaMap::getMetaMapRec(GameMessage::Type t)
 //-------------------------------------------------------------------------------------------------
 void MetaMap::generateMetaMap()
 {
+#ifdef RTS_ZEROHOUR
+	getMetaMapRec(GameMessage::MSG_META_TOGGLE_FIRST_PERSON);
+#endif
 	// TheSuperHackers @info A default mapping for MSG_META_SELECT_ALL_AIRCRAFT would be useful for Generals
 	// but is not recommended, because it will cause key mapping conflicts with original game languages.
 

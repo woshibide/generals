@@ -48,6 +48,7 @@
 #include "GameClient/View.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/W3DScene.h"
+#include "W3DDevice/GameClient/W3DView.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "W3DDevice/GameClient/W3DStatusCircle.h"
@@ -450,12 +451,22 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 	else
 	{
 
+		// GeneralsX @feature Codex 27/11/2026 Omit the camera's host from this view only, preserving reflections and ordinary visibility.
+		const ObjectID cameraHost = W3DView::firstPersonObjectForCamera(camera);
+		const Object *host = cameraHost == INVALID_ID ? nullptr : TheGameLogic->findObjectByID(cameraHost);
+		const DrawableInfo *hostInfo = host && host->getDrawable() ? host->getDrawable()->getDrawableInfo() : nullptr;
+
 		// Loop over all top-level RenderObjects in this scene. If the bounding sphere is not in front
 		// of all the frustum planes, it is invisible.
 		for (it.First(); !it.Is_Done(); it.Next()) {
 
 			robj = it.Peek_Obj();
 
+			if (hostInfo && robj->Get_User_Data() == hostInfo)
+			{
+				robj->Set_Visible(false);
+				continue;
+			}
 			if (robj->Is_Force_Visible()) {
 				robj->Set_Visible(true);
 			} else if (robj->Is_Hidden()) {
@@ -486,7 +497,7 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 							drawInfo->m_flags |= DrawableInfo::ERF_IS_TRANSLUCENT;
 							m_translucentObjectsBuffer[m_translucentObjectsCount++] = robj;
 						}
-						if (TheGlobalData->m_enableBehindBuildingMarkers && TheGameLogic && TheGameLogic->getShowBehindBuildingMarkers())
+						if (cameraHost == INVALID_ID && TheGlobalData->m_enableBehindBuildingMarkers && TheGameLogic && TheGameLogic->getShowBehindBuildingMarkers())
 						{
 							const Bool isTranslucent = (drawInfo->m_flags & DrawableInfo::ERF_IS_TRANSLUCENT) != 0;
 							//visible drawable. Check if it's either an occluder or occludee
